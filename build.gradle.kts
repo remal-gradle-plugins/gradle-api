@@ -45,7 +45,7 @@ buildLogic {
 
 
 dependencies {
-    allConstraints(platform("org.junit:junit-bom:5.14.4"))
+    allConstraints(platform("org.junit:junit-bom:5.14.5"))
 
 
     testCompileOnly(gradleTestKit())
