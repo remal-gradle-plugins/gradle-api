@@ -61,6 +61,15 @@ dependencies {
 
 
 tasks.withType<Test>().configureEach {
+    // Propagate the Maven mirror opt-in to test JVMs, so tests that resolve
+    // dependencies use the same mirror as the outer build.
+    val mavenMirrorSettingsEnabled = providers.gradleProperty("org.gradle.mirror.maven.settings").map { it.toBoolean() }
+        .orElse(System.getProperty("org.gradle.mirror.maven.settings").toBoolean())
+        .get()
+    if (mavenMirrorSettingsEnabled) {
+        systemProperty("org.gradle.mirror.maven.settings", "true")
+    }
+
     useJUnitPlatform()
 
     val expectedGradleVersion = buildLogic.gradleVersion

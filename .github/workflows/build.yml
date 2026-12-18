@@ -28,7 +28,20 @@ defaults:
     shell: bash
 
 env:
-  GRADLE_OPTS: -Dorg.gradle.parallel=true -Dorg.gradle.workers.max=4 -Dorg.gradle.warning.mode=all -Dorg.gradle.logging.stacktrace=all -Dorg.gradle.daemon=true -Dhttp.keepAlive=false -Dsun.net.client.defaultConnectTimeout=15000 -Dsun.net.client.defaultReadTimeout=600000 -Dsun.net.http.retryPost=false -Dsun.io.useCanonCaches=false -Djava.awt.headless=true -Dorg.gradle.internal.launcher.welcomeMessageEnabled=false
+  GRADLE_OPTS: >-
+    -Dorg.gradle.mirror.maven.settings=true
+    -Dorg.gradle.parallel=true
+    -Dorg.gradle.workers.max=4
+    -Dorg.gradle.warning.mode=all
+    -Dorg.gradle.logging.stacktrace=all
+    -Dorg.gradle.daemon=true
+    -Dhttp.keepAlive=false
+    -Dsun.net.client.defaultConnectTimeout=15000
+    -Dsun.net.client.defaultReadTimeout=600000
+    -Dsun.net.http.retryPost=false
+    -Dsun.io.useCanonCaches=false
+    -Djava.awt.headless=true
+    -Dorg.gradle.internal.launcher.welcomeMessageEnabled=false
 
 jobs:
   prepare:
@@ -188,6 +201,24 @@ jobs:
         include: ${{fromJSON(needs.prepare.outputs.publish-matrix-includes != '[]' && needs.prepare.outputs.publish-matrix-includes || needs.prepare.outputs.build-matrix-includes)}}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      MAVEN_CENTRAL_MIRROR_ACCESS: ${{secrets.OVH_US_MAVEN_CENTRAL_MIRROR_ACCESS}}
+    services:
+      kagami:
+        image: ghcr.io/making/kagami:jvm
+        ports:
+        - 8080:8080
+        env:
+          kagami.repositories.central.url: https://repo.maven.apache.org/maven2
+          kagami.repositories.gradle-plugins.url: https://plugins.gradle.org/m2
+          kagami.storage.type: s3
+          kagami.storage.s3.bucket: remal-maven-central-mirror
+          spring.cloud.aws.region.static: us-east-va
+          spring.cloud.aws.s3.endpoint: https://s3.us-east-va.io.cloud.ovh.us
+          spring.cloud.aws.s3.path-style-access-enabled: 'true'
+          spring.cloud.aws.credentials.access-key: ${{secrets.OVH_US_MAVEN_CENTRAL_MIRROR_ACCESS}}
+          spring.cloud.aws.credentials.secret-key: ${{secrets.OVH_US_MAVEN_CENTRAL_MIRROR_SECRET}}
+          management.otlp.metrics.export.enabled: 'false'
     steps:
     - name: Setup Java
       uses: actions/setup-java@v6
@@ -203,6 +234,13 @@ jobs:
 
     - name: Add problem matcher for Maven Central 429
       run: echo "::add-matcher::.github/problem-matchers/maven-central-429.json"
+
+    - name: Configure Maven Central mirror
+      if: ${{env.MAVEN_CENTRAL_MIRROR_ACCESS != ''}}
+      run: |
+        mkdir -p "${HOME}/.m2"
+        cp .github/maven/mirror-settings.xml "${HOME}/.m2/settings.xml"
+        echo "MAVEN_CENTRAL_MIRROR_URL=http://127.0.0.1:8080/artifacts/central" | tee -a "${GITHUB_ENV}"
 
     - name: Cache Gradle
       if: ${{needs.prepare.outputs.publish-matrix-includes == '[]'}}
