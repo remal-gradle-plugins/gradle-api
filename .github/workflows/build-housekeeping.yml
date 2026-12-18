@@ -1,0 +1,53 @@
+name: 'build: housekeeping'
+
+on:
+  push:
+    branches:
+    - main
+    paths:
+    - '.github/workflows/build-housekeeping.yml'
+  schedule:
+  - cron: '17 3,11,19 * * *' # sync-with-template: adjust
+  workflow_dispatch: { }
+
+permissions: { }
+
+jobs:
+  update-build-secrets:
+    if: ${{github.repository_owner == 'remal-gradle-plugins'}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+    - name: Get GitHub Token
+      id: get-token
+      uses: remal/github-repository-token-issuer@v1
+      with:
+        scopes: |
+          secrets: write
+
+    - name: Authenticate to Google Cloud
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: projects/203220814345/locations/global/workloadIdentityPools/github-pool/providers/allowed-owners
+        service_account: secrets-reader@remal-secrets.iam.gserviceaccount.com
+
+    - name: Retrieve build secrets
+      id: retrieve-secrets
+      uses: google-github-actions/get-secretmanager-secrets@v3
+      with:
+        export_to_environment: false
+        secrets: |-
+          maven-central-mirror-access:remal-secrets/ovh-us-maven-central-mirror-access
+          maven-central-mirror-secret:remal-secrets/ovh-us-maven-central-mirror-secret
+
+    - name: Update repository secrets
+      env:
+        GH_TOKEN: ${{steps.get-token.outputs.token}}
+        GH_REPO: ${{github.repository}}
+        MAVEN_CENTRAL_MIRROR_ACCESS: ${{steps.retrieve-secrets.outputs.maven-central-mirror-access}}
+        MAVEN_CENTRAL_MIRROR_SECRET: ${{steps.retrieve-secrets.outputs.maven-central-mirror-secret}}
+      run: |
+        printf '%s' "${MAVEN_CENTRAL_MIRROR_ACCESS}" | gh secret set OVH_US_MAVEN_CENTRAL_MIRROR_ACCESS
+        printf '%s' "${MAVEN_CENTRAL_MIRROR_SECRET}" | gh secret set OVH_US_MAVEN_CENTRAL_MIRROR_SECRET
