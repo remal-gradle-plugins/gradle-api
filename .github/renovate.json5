@@ -17,6 +17,13 @@
       ],
       allowedVersions: "(0,5.9999)",
     },
+    {
+      matchPackageNames: ["ghcr.io/making/kagami"],
+      pinDigests: false,
+      description: [
+        "Kagami publishes no version tags; digest pinning adds churn without meaning"
+      ],
+    },
   ],
 
   // $$$sync-with-template-modifiable-end$$$
