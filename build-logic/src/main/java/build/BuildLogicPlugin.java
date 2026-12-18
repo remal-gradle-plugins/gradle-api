@@ -2,6 +2,7 @@ package build;
 
 import static build.Constants.FALLBACK_JAVA_VERSION;
 import static build.Constants.GRADLE_API_PUBLISH_GROUP;
+import static java.lang.Boolean.parseBoolean;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import build.tasks.AbstractGradleFilesConsumerTask;
@@ -28,6 +29,7 @@ import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.artifacts.ConfigurationContainer;
 import org.gradle.api.artifacts.dsl.RepositoryHandler;
+import org.gradle.api.artifacts.repositories.MavenRepositoryContentDescriptor;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.tasks.TaskContainer;
@@ -215,6 +217,14 @@ public abstract class BuildLogicPlugin implements Plugin<Project> {
             JavaLanguageVersion.of(25) // TODO: generate
         );
 
+        // The mirror is not a full mirror of Maven Central; keep mavenCentral() as a fallback.
+        if (parseBoolean(System.getenv("CI"))) {
+            getRepositories().maven(maven -> {
+                maven.setName("googleMavenCentralMirror");
+                maven.setUrl("https://maven-central.storage-download.googleapis.com/maven2/");
+                maven.mavenContent(MavenRepositoryContentDescriptor::releasesOnly);
+            });
+        }
         getRepositories().mavenCentral();
 
         var allConstraints = getConfigurations().dependencyScope("allConstraints");
